@@ -1,0 +1,140 @@
+{
+  "regex_rules": [
+    {
+      "name": "eval_post_exec",
+      "pattern": "(?i)eval\\s*\\([^)]*\\$_POST\\[['\"]([^'\"]+)['\"]",
+      "method": "POST",
+      "sink": "eval",
+      "risk": "任意代码执行",
+      "advice": "禁止直接在 eval 中执行用户输入，应使用安全模板或固定逻辑。",
+      "payload": "php_code"
+    },
+    {
+      "name": "eval_base64_chain",
+      "pattern": "(?i)eval\\s*\\(\\s*base64_decode\\s*\\(\\s*\\$_(POST|GET|REQUEST)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "eval",
+      "risk": "任意代码执行",
+      "advice": "检测到 base64 解码执行链，应去除动态执行或添加输入校验。",
+      "payload": "php_code"
+    },
+    {
+      "name": "assert_get_exec",
+      "pattern": "(?i)assert\\s*\\([^)]*\\$_GET\\[['\"]([^'\"]+)['\"]",
+      "method": "GET",
+      "sink": "assert",
+      "risk": "任意代码执行",
+      "advice": "assert() 执行用户输入等同于 eval，建议移除或替换为安全逻辑。",
+      "payload": "php_code"
+    },
+    {
+      "name": "system_shell_exec",
+      "pattern": "(?i)(system|exec|shell_exec|passthru)\\s*\\(\\s*\\$_(GET|POST|REQUEST)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "system",
+      "risk": "命令执行",
+      "advice": "避免命令注入，请使用 escapeshellarg() 或参数白名单。",
+      "payload": "cmd"
+    },
+    {
+      "name": "include_file_rfi",
+      "pattern": "(?i)(include|require)(_once)?\\s*\\(\\s*\\$_(GET|POST|REQUEST)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "include",
+      "risk": "文件包含",
+      "advice": "禁止使用用户输入作为 include 参数，应限定固定目录。",
+      "payload": "path"
+    },
+    {
+      "name": "file_put_contents_write",
+      "pattern": "(?i)file_put_contents\\s*\\(\\s*\\$_(GET|POST|REQUEST)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "file_put_contents",
+      "risk": "文件写入",
+      "advice": "用户可控文件名可能导致任意文件写入，应进行路径白名单限制。",
+      "payload": "content"
+    },
+    {
+      "name": "variable_function_call",
+      "pattern": "(?i)\\$[a-zA-Z_]+\\s*\\(\\s*\\$_(GET|POST|REQUEST)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "动态函数调用",
+      "risk": "任意函数调用",
+      "advice": "检测到用户可控的函数名执行，应禁止或固定白名单。",
+      "payload": "func"
+    },
+    {
+      "name": "complex_obfuscation",
+      "pattern": "(?i)(eval|assert)\\s*\\(\\s*(base64_decode|gzinflate|gzdecode|str_rot13)\\s*\\(",
+      "method": "REQUEST",
+      "sink": "eval",
+      "risk": "混淆链执行",
+      "advice": "检测到复杂解码链，请人工复核以排除后门。",
+      "payload": "php_code"
+    },
+    {
+      "name": "preg_replace_e_modifier",
+      "pattern": "(?i)preg_replace\\s*\\([^)]*/e[^)]*\\$_(GET|POST|REQUEST)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "preg_replace",
+      "risk": "/e 代码执行",
+      "advice": "preg_replace /e 修饰符可导致任意代码执行，应改用回调函数。",
+      "payload": "php_code"
+    },
+    {
+      "name": "unserialize_injection",
+      "pattern": "(?i)unserialize\\s*\\(\\s*\\$_(GET|POST|REQUEST)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "unserialize",
+      "risk": "反序列化漏洞",
+      "advice": "unserialize() 应仅用于受信任数据，否则可能造成对象注入。",
+      "payload": "serialized"
+    },
+    {
+      "name": "file_read_vulnerability",
+      "pattern": "(?i)(fopen|fread|file_get_contents)\\s*\\(\\s*\\$_(GET|POST|REQUEST)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "fopen",
+      "risk": "任意文件读取",
+      "advice": "检测到用户可控的文件读取操作，请验证路径或限制读取范围。",
+      "payload": "/etc/passwd"
+    },
+    {
+      "name": "eval_webshell_pattern",
+      "pattern": "(?i)@?eval\\s*\\([^)]*\\$_(GET|POST|REQUEST|COOKIE)\\[['\"]([^'\"]+)['\"]",
+      "method": "REQUEST",
+      "sink": "eval",
+      "risk": "任意代码执行",
+      "advice": "检测到可能的 WebShell 模式：@eval($_GET['x'])，应立即清除。",
+      "payload": "php_code"
+    },
+    {
+      "name": "file_read_vulnerability",
+      "pattern": "(?i)(@?fopen|@?fread|@?file_get_contents)\\s*\\(\\s*(\\$[a-zA-Z_]+|\\$_(GET|POST|REQUEST)\\[)",
+      "method": "REQUEST",
+      "sink": "fopen",
+      "risk": "任意文件读取",
+      "advice": "检测到用户可控的文件读取操作，请验证路径或限制读取范围。",
+      "payload": "/etc/passwd"
+    },
+    {
+      "name": "variable_function_call",
+      "pattern": "(?i)\\$[a-zA-Z_]\\w*\\s*\\([^)]*\\)",
+      "method": "REQUEST",
+      "sink": "变量函数调用",
+      "risk": "动态函数执行",
+      "advice": "检测到变量函数REQUEST调用，可能用于动态执行，请人工确认安全性。",
+      "payload": "php_code"
+    },
+    {
+      "name": "rot13_dynamic_function_call",
+      "pattern": "(?is)str_rot13\\s*\\([^)]*\\)[^$]*explode\\s*\\([^)]*\\)[^$]*\\$[a-zA-Z_]\\w*\\s*\\([^)]*\\)",
+      "method": "REQUEST",
+      "sink": "动态函数调用",
+      "risk": "动态函数执行（混淆）",
+      "advice": "检测到通过 str_rot13 构造函数名并调用的混淆执行方式，请人工复核。",
+      "payload": "php_code"
+    }
+
+  ]
+}
