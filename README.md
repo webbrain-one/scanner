@@ -1,4 +1,4 @@
-# sacnner
+# scanner
 
 在awd比赛中，我们经常会遇到 PHP WebShell。
 
